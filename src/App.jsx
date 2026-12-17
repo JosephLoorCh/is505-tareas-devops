@@ -176,6 +176,45 @@ function App() {
     persist({ ...data, tasks: updateItem(tasks, updated) }, sprintId, "Historia movida a " + columns[status]);
   }
 
+  function exportSprintCsv() {
+    if (!sprint) return;
+
+    const rows = tasks.filter((task) => task.sprintId === sprint.id);
+    const statusLabel = {
+      backlog: "Backlog",
+      todo: "Por hacer",
+      doing: "En curso",
+      done: "Terminadas",
+    };
+    const cell = (value) => {
+      const text = String(value ?? "");
+      const safe = /^[=+\-@]/.test(text) ? `'${text}` : text;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
+
+    const csv = [
+      ["Historia", "Estado", "Prioridad", "Puntos", "Responsable"],
+      ...rows.map((task) => [
+        task.title,
+        statusLabel[task.status],
+        task.priority,
+        task.points,
+        task.owner,
+      ]),
+    ].map((row) => row.map(cell).join(",")).join("\r\n");
+
+    const url = URL.createObjectURL(
+      new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `sprint-${sprint.id}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+
   return (
     <>
       <header className="mast">
@@ -202,6 +241,7 @@ function App() {
             </select>}
             <button disabled={busy} onClick={() => setEditor({ kind: "sprint", item: {} })}>Nuevo sprint</button>
             <button disabled={busy} className="primary" onClick={() => editTask({ status: "backlog" })}><span aria-hidden="true">＋</span> Nueva historia</button>
+            <button disabled={busy || !sprint} onClick={exportSprintCsv}>Exportar CSV</button>
           </div>
         </div>
         <Summary sprint={sprint} tasks={planned} backlog={backlog.length} edit={() => !busy && setEditor({ kind: "sprint", item: sprint || {} })}/>
